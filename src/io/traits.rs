@@ -22,6 +22,7 @@ pub trait CaptureStream<'a>: Stream {
 
     /// Fetch a new frame by first queueing and then dequeueing.
     /// First time initialization is performed if necessary.
+    /// If waiting for a frame times out, call `next` again to resume waiting.
     fn next(&'a mut self) -> io::Result<(&Self::Item, &Metadata)>;
 }
 
