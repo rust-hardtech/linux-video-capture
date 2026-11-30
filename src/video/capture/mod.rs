@@ -20,6 +20,7 @@ impl Capture for Device {
     impl_enum_formats!(Type::VideoCapture);
     impl_format!(Type::VideoCapture);
     impl_set_format!(Type::VideoCapture);
+    impl_try_format!(Type::VideoCapture);
 
     fn params(&self) -> io::Result<Parameters> {
         unsafe {

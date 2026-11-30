@@ -42,6 +42,14 @@ pub trait Capture {
     /// * `fmt` - Desired format
     fn set_format(&self, fmt: &Format) -> io::Result<Format>;
 
+    /// Negotiates a capture format while leaving the active format in use.
+    ///
+    /// The result contains the negotiated dimensions and buffer layout.
+    /// Implementations without format negotiation return an error.
+    fn try_format(&self, _fmt: &Format) -> io::Result<Format> {
+        Err(io::ErrorKind::Unsupported.into())
+    }
+
     /// Returns the parameters currently in use
     fn params(&self) -> io::Result<CaptureParameters>;
 
@@ -86,6 +94,14 @@ pub trait Output {
     ///
     /// * `fmt` - Desired format
     fn set_format(&self, fmt: &Format) -> io::Result<Format>;
+
+    /// Negotiates an output format while leaving the active format in use.
+    ///
+    /// The result contains the negotiated dimensions and buffer layout.
+    /// Implementations without format negotiation return an error.
+    fn try_format(&self, _fmt: &Format) -> io::Result<Format> {
+        Err(io::ErrorKind::Unsupported.into())
+    }
 
     /// Returns the parameters currently in use
     fn params(&self) -> io::Result<OutputParameters>;
