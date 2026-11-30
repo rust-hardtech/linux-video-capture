@@ -167,7 +167,11 @@ impl Device {
         Ok(controls)
     }
 
-    /// Returns the current control value from its [`Description`]
+    /// Returns the current control value from its [`Description`].
+    ///
+    /// Menu controls return the selected index as [`control::Value::Integer`].
+    /// Look up the corresponding item in [`Description::items`]. Bitmask controls
+    /// return their full 32-bit mask as a nonnegative integer.
     ///
     /// # Arguments
     ///
@@ -194,8 +198,11 @@ impl Device {
                 control::Type::Integer64 => {
                     control::Value::Integer(v4l2_ctrl.__bindgen_anon_1.value64)
                 }
-                control::Type::Integer | control::Type::Menu => {
-                    control::Value::Integer(v4l2_ctrl.__bindgen_anon_1.value as i64)
+                control::Type::Integer | control::Type::Menu | control::Type::IntegerMenu => {
+                    control::Value::Integer(i64::from(v4l2_ctrl.__bindgen_anon_1.value))
+                }
+                control::Type::Bitmask => {
+                    control::Value::Integer(i64::from(v4l2_ctrl.__bindgen_anon_1.value as u32))
                 }
                 control::Type::Boolean => {
                     control::Value::Boolean(v4l2_ctrl.__bindgen_anon_1.value == 1)
