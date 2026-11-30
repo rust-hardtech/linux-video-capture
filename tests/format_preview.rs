@@ -41,7 +41,9 @@ fn capture_preview_keeps_the_active_stream_running() {
     drop(stream);
 
     let applied = Capture::set_format(&device, &request).unwrap();
+    let restored = Capture::set_format(&device, &current).unwrap();
     assert_eq!(format!("{applied:?}"), format!("{preview:?}"));
+    assert_eq!(format!("{restored:?}"), format!("{current:?}"));
 }
 
 #[test]
@@ -64,5 +66,7 @@ fn output_preview_keeps_the_active_format() {
     );
 
     let applied = Output::set_format(&device, &request).unwrap();
+    let restored = Output::set_format(&device, &current).unwrap();
     assert_eq!(format!("{applied:?}"), format!("{preview:?}"));
+    assert_eq!(format!("{restored:?}"), format!("{current:?}"));
 }
