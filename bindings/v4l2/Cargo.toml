@@ -1,0 +1,12 @@
+[package]
+name = "linux-video-capture-v4l2-sys"
+description = "Raw v4l2 bindings (MIT licensed)"
+version = "0.3.0"
+edition = "2018"
+license = "MIT"
+repository = "https://github.com/rust-hardtech/linux-video-capture"
+publish = false
+build = "build.rs"
+
+[build-dependencies]
+bindgen = "0.69.1"

@@ -1,0 +1,28 @@
+[package]
+name = "linux-video-capture"
+description = "Linux V4L2 video capture and streaming in Rust"
+version = "0.14.0"
+edition = "2018"
+license = "MIT"
+readme = "README.md"
+repository = "https://github.com/rust-hardtech/linux-video-capture"
+publish = false
+
+[dependencies]
+bitflags = "2"
+libc = "0.2"
+libv4l_bindings = { package = "linux-video-capture-libv4l-sys", path = "bindings/libv4l", optional = true }
+v4l2_bindings = { package = "linux-video-capture-v4l2-sys", path = "bindings/v4l2", optional = true }
+
+[dev-dependencies]
+glium = "0.34"
+jpeg-decoder = "0.3.0"
+winit = "0.29"
+
+[features]
+default = ["v4l2"]
+libv4l = ["dep:libv4l_bindings"]
+v4l2 = ["dep:v4l2_bindings"]
+
+[workspace]
+members = ["bindings/libv4l", "bindings/v4l2"]

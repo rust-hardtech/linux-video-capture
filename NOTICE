@@ -1,0 +1,9 @@
+Linux Video Capture
+
+Source project: raymanfx/libv4l-rs
+Source repository: https://github.com/raymanfx/libv4l-rs
+Source revision: 30f6dbaeed5cdb1b33760fc5b35c1b545cfe0e46
+Original package author: Christopher N. Hesse.
+License: MIT. See LICENSE.txt for the original copyright and permission notice.
+
+This source snapshot is maintained independently in rust-hardtech/linux-video-capture.
