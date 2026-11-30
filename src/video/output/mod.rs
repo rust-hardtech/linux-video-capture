@@ -20,6 +20,7 @@ impl Output for Device {
     impl_enum_formats!(Type::VideoOutput);
     impl_format!(Type::VideoOutput);
     impl_set_format!(Type::VideoOutput);
+    impl_try_format!(Type::VideoOutput);
 
     fn params(&self) -> io::Result<Parameters> {
         unsafe {

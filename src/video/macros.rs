@@ -166,3 +166,25 @@ macro_rules! impl_set_format {
         }
     };
 }
+
+macro_rules! impl_try_format {
+    ($typ:expr) => {
+        fn try_format(&self, fmt: &Format) -> io::Result<Format> {
+            // SAFETY: The zeroed request is a valid v4l2_format. These
+            // single-planar queue types use the pix member of the format union.
+            unsafe {
+                let mut v4l2_fmt = v4l2_format {
+                    type_: $typ as u32,
+                    ..mem::zeroed()
+                };
+                v4l2_fmt.fmt.pix = (*fmt).into();
+                v4l2::ioctl(
+                    self.handle().fd(),
+                    v4l2::vidioc::VIDIOC_TRY_FMT,
+                    (&mut v4l2_fmt as *mut v4l2_format).cast(),
+                )?;
+                Ok(Format::from(v4l2_fmt.fmt.pix))
+            }
+        }
+    };
+}

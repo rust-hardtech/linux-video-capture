@@ -27,6 +27,10 @@ linux-video-capture = { path = "../linux-video-capture" }
 
 The Rust import name is `linux_video_capture`. Use `Device` to open a capture node and `io::mmap::Stream` with `Type::VideoCapture` to read frames. The returned buffer is borrowed from the stream. Copy it before advancing the stream if your application needs to retain it.
 
+Use `Capture::try_format(&device, &requested)` to preview the driver-adjusted
+dimensions, stride, and buffer size while keeping the current format in use.
+`Output::try_format` provides the same check for output devices.
+
 ## Verify the build
 
 ```sh
