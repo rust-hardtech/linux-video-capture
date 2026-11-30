@@ -16,7 +16,8 @@ use crate::v4l_sys::*;
 pub struct Stream {
     handle: Arc<Handle>,
     arena: Arena,
-    arena_index: usize,
+    // Buffer to queue before capture. A manually started stream begins with index 0.
+    capture_index: Option<usize>,
     buf_type: Type,
     buf_meta: Vec<Metadata>,
     timeout: Option<i32>,
@@ -57,7 +58,7 @@ impl Stream {
         Ok(Stream {
             handle: dev.handle(),
             arena,
-            arena_index: 0,
+            capture_index: Some(0),
             buf_type,
             buf_meta,
             active: false,
@@ -135,6 +136,7 @@ impl StreamTrait for Stream {
         }
 
         self.active = false;
+        self.capture_index = Some(0);
         Ok(())
     }
 }
@@ -157,6 +159,9 @@ impl<'a> CaptureStream<'a> for Stream {
                 &mut v4l2_buf as *mut _ as *mut std::os::raw::c_void,
             )?;
         }
+        if self.capture_index == Some(index) {
+            self.capture_index = None;
+        }
 
         Ok(())
     }
@@ -178,9 +183,9 @@ impl<'a> CaptureStream<'a> for Stream {
                 &mut v4l2_buf as *mut _ as *mut std::os::raw::c_void,
             )?;
         }
-        self.arena_index = v4l2_buf.index as usize;
+        let index = v4l2_buf.index as usize;
 
-        self.buf_meta[self.arena_index] = Metadata {
+        self.buf_meta[index] = Metadata {
             bytesused: v4l2_buf.bytesused,
             flags: v4l2_buf.flags.into(),
             field: v4l2_buf.field,
@@ -188,7 +193,8 @@ impl<'a> CaptureStream<'a> for Stream {
             sequence: v4l2_buf.sequence,
         };
 
-        Ok(self.arena_index)
+        self.capture_index = Some(index);
+        Ok(index)
     }
 
     fn next(&'a mut self) -> io::Result<(&Self::Item, &Metadata)> {
@@ -199,16 +205,16 @@ impl<'a> CaptureStream<'a> for Stream {
             }
 
             self.start()?;
-        } else {
-            self.queue(self.arena_index)?;
+        } else if let Some(index) = self.capture_index {
+            self.queue(index)?;
         }
 
-        self.arena_index = self.dequeue()?;
+        let index = self.dequeue()?;
 
         // The index used to access the buffer elements is given to us by v4l2, so we assume it
         // will always be valid.
-        let bytes = &mut self.arena.bufs[self.arena_index];
-        let meta = &self.buf_meta[self.arena_index];
+        let bytes = &self.arena.bufs[index];
+        let meta = &self.buf_meta[index];
         Ok((bytes, meta))
     }
 }
