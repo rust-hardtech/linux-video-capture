@@ -18,7 +18,9 @@ pub struct Stream<'a> {
     arena: Arena<'a>,
     // Buffer to queue before capture. A manually started stream begins with index 0.
     capture_index: Option<usize>,
-    output_index: usize,
+    // Buffer handed to the caller for filling, and buffers submitted to the driver.
+    pending_output: Option<usize>,
+    queued_output: Vec<bool>,
     buf_type: Type,
     buf_meta: Vec<Metadata>,
     timeout: Option<i32>,
@@ -60,7 +62,8 @@ impl<'a> Stream<'a> {
             handle: dev.handle(),
             arena,
             capture_index: Some(0),
-            output_index: 0,
+            pending_output: None,
+            queued_output: vec![false; count as usize],
             buf_type,
             buf_meta,
             active: false,
@@ -73,7 +76,7 @@ impl<'a> Stream<'a> {
         self.handle.clone()
     }
 
-    /// Sets a timeout of the v4l file handle.
+    /// Sets the maximum wait for a captured or completed output buffer.
     pub fn set_timeout(&mut self, duration: Duration) {
         self.timeout = Some(duration.as_millis().try_into().unwrap());
     }
@@ -139,6 +142,8 @@ impl<'a> StreamTrait for Stream<'a> {
 
         self.active = false;
         self.capture_index = Some(0);
+        self.pending_output = None;
+        self.queued_output.fill(false);
         Ok(())
     }
 }
@@ -219,36 +224,26 @@ impl<'a, 'b> CaptureStream<'b> for Stream<'a> {
 
 impl<'a, 'b> OutputStream<'b> for Stream<'a> {
     fn queue(&mut self, index: usize) -> io::Result<()> {
+        let meta = &self.buf_meta[index];
         let mut v4l2_buf = v4l2_buffer {
             index: index as u32,
+            // A zero bytesused lets the driver use the full buffer size.
+            bytesused: meta.bytesused,
+            field: meta.field,
             ..self.buffer_desc()
         };
         unsafe {
-            // output settings
-            //
-            // MetaData.bytesused is initialized to 0. For an output device, when bytesused is
-            // set to 0 v4l2 will set it to the size of the plane:
-            // https://www.kernel.org/doc/html/v4.15/media/uapi/v4l/buffer.html#struct-v4l2-plane
-            v4l2_buf.bytesused = self.buf_meta[index].bytesused;
-            v4l2_buf.field = self.buf_meta[index].field;
-
-            if self
-                .handle
-                .poll(libc::POLLOUT, self.timeout.unwrap_or(-1))?
-                == 0
-            {
-                // This condition can only happen if there was a timeout.
-                // A timeout is only possible if the `timeout` value is non-zero, meaning we should
-                // propagate it to the caller.
-                return Err(io::Error::new(io::ErrorKind::TimedOut, "VIDIOC_QBUF"));
-            }
-
             v4l2::ioctl(
                 self.handle.fd(),
                 v4l2::vidioc::VIDIOC_QBUF,
                 &mut v4l2_buf as *mut _ as *mut std::os::raw::c_void,
-            )
+            )?;
         }
+        self.queued_output[index] = true;
+        if self.pending_output == Some(index) {
+            self.pending_output = None;
+        }
+        Ok(())
     }
 
     fn dequeue(&mut self) -> io::Result<usize> {
@@ -261,9 +256,9 @@ impl<'a, 'b> OutputStream<'b> for Stream<'a> {
                 &mut v4l2_buf as *mut _ as *mut std::os::raw::c_void,
             )?;
         }
-        self.output_index = v4l2_buf.index as usize;
+        let index = v4l2_buf.index as usize;
 
-        self.buf_meta[self.output_index] = Metadata {
+        self.buf_meta[index] = Metadata {
             bytesused: v4l2_buf.bytesused,
             flags: v4l2_buf.flags.into(),
             field: v4l2_buf.field,
@@ -271,27 +266,36 @@ impl<'a, 'b> OutputStream<'b> for Stream<'a> {
             sequence: v4l2_buf.sequence,
         };
 
-        Ok(self.output_index)
+        self.queued_output[index] = false;
+        Ok(index)
     }
 
     fn next(&'b mut self) -> io::Result<(&mut Self::Item, &mut Metadata)> {
-        let init = !self.active;
-        if !self.active {
+        if let Some(index) = self.pending_output {
+            OutputStream::queue(self, index)?;
+        }
+        if !self.active && self.queued_output.contains(&true) {
             self.start()?;
         }
 
-        // Only queue and dequeue once the buffer has been filled at the call site. The initial
-        // call to this function from the call site will happen just after the buffers have been
-        // allocated, meaning we need to return the empty buffer initially so it can be filled.
-        if !init {
-            OutputStream::queue(self, self.output_index)?;
-            self.output_index = OutputStream::dequeue(self)?;
-        }
+        // Drivers may require several submitted buffers before completing one.
+        // Hand out available buffers before waiting for the driver to return any.
+        let index = if let Some(index) = self.queued_output.iter().position(|&queued| !queued) {
+            index
+        } else {
+            if self
+                .handle
+                .poll(libc::POLLOUT, self.timeout.unwrap_or(-1))?
+                == 0
+            {
+                return Err(io::Error::new(io::ErrorKind::TimedOut, "VIDIOC_DQBUF"));
+            }
+            OutputStream::dequeue(self)?
+        };
+        self.pending_output = Some(index);
 
-        // The index used to access the buffer elements is given to us by v4l2, so we assume it
-        // will always be valid.
-        let bytes = &mut self.arena.bufs[self.output_index];
-        let meta = &mut self.buf_meta[self.output_index];
+        let bytes = &mut self.arena.bufs[index];
+        let meta = &mut self.buf_meta[index];
         Ok((bytes, meta))
     }
 }

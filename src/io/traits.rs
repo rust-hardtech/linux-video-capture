@@ -33,7 +33,7 @@ pub trait OutputStream<'a>: Stream {
     /// Remove a buffer from the drivers' outgoing queue
     fn dequeue(&mut self) -> io::Result<usize>;
 
-    /// Dump a new frame by first queueing and then dequeueing.
-    /// First time initialization is performed if necessary.
+    /// Submit the previous buffer and obtain the next writable buffer.
+    /// The stream hands out available buffers before waiting for a completed one.
     fn next(&'a mut self) -> io::Result<(&mut Self::Item, &mut Metadata)>;
 }
