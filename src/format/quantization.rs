@@ -5,8 +5,9 @@ use std::fmt;
 #[repr(u32)]
 /// Quantization for the colorspace.
 ///
-/// The driver decides this for capture streams and the user sets
-/// it for output streams.
+/// The driver chooses the range for capture streams unless an application
+/// requests a supported conversion with [`super::Flags::SET_CSC`].
+/// Applications can also request a range for output streams.
 pub enum Quantization {
     /// default for the colorspace
     Default = 0,

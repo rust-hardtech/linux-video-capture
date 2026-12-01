@@ -24,6 +24,8 @@ bitflags::bitflags! {
     #[derive(PartialEq, Eq, Hash, Debug, Clone, Copy)]
     pub struct Flags : u32 {
         const PREMUL_ALPHA  = 0x00000001;
+        /// Request the driver to convert the captured image's colorimetry.
+        const SET_CSC       = 0x00000002;
     }
 }
 
