@@ -31,6 +31,11 @@ Use `Capture::try_format(&device, &requested)` to preview the driver-adjusted
 dimensions, stride, and buffer size while keeping the current format in use.
 `Output::try_format` provides the same check for output devices.
 
+On capture nodes with multiple input connectors, use `Device::enum_inputs()`
+to list their names and indices and `Device::input()` to read the active index.
+Call `Device::set_input(index)` before negotiating a format or starting a
+stream, since switching inputs can change the current format.
+
 ## Verify the build
 
 ```sh
