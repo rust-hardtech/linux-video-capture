@@ -1,3 +1,6 @@
+mod input;
+pub use input::Input;
+
 pub mod parameters;
 pub use parameters::Parameters;
 
