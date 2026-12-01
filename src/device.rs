@@ -5,8 +5,10 @@ use std::{io, mem};
 
 use libc;
 
+use crate::buffer::Type;
 use crate::capability::Capabilities;
 use crate::control::{self, Control, Description};
+use crate::format::Format;
 use crate::v4l2;
 use crate::v4l2::videodev::v4l2_ext_controls;
 use crate::v4l_sys::*;
@@ -79,6 +81,10 @@ impl Device {
 
     /// Returns video4linux framework defined information such as card, driver, etc.
     pub fn query_caps(&self) -> io::Result<Capabilities> {
+        self.query_raw_caps().map(Capabilities::from)
+    }
+
+    fn query_raw_caps(&self) -> io::Result<v4l2_capability> {
         unsafe {
             let mut v4l2_caps: v4l2_capability = mem::zeroed();
             v4l2::ioctl(
@@ -87,8 +93,32 @@ impl Device {
                 &mut v4l2_caps as *mut _ as *mut std::os::raw::c_void,
             )?;
 
-            Ok(Capabilities::from(v4l2_caps))
+            Ok(v4l2_caps)
         }
+    }
+
+    pub(crate) fn single_planar_format_request(
+        &self,
+        queue: Type,
+        format: &Format,
+    ) -> io::Result<v4l2_format> {
+        let mut pixels = v4l2_pix_format::from(*format);
+        if pixels.flags != 0 || pixels.quantization != 0 || pixels.xfer_func != 0 {
+            if self.query_raw_caps()?.capabilities & V4L2_CAP_EXT_PIX_FORMAT != 0 {
+                pixels.priv_ = V4L2_PIX_FMT_PRIV_MAGIC;
+            } else {
+                pixels.flags = 0;
+                pixels.quantization = 0;
+                pixels.xfer_func = 0;
+            }
+        }
+
+        // SAFETY: The kernel format is valid when zero-initialized. Assigning
+        // pix leaves the unused tail of the raw_data union member zeroed.
+        let mut request: v4l2_format = unsafe { mem::zeroed() };
+        request.type_ = queue as u32;
+        request.fmt.pix = pixels;
+        Ok(request)
     }
 
     /// Returns the supported controls for a device such as gain, focus, white balance, etc.
